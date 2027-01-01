@@ -1,4 +1,5 @@
-// Erzeugt brands.js aus Open Food Facts: node tools/marken.mjs (dauert etwa 8 Minuten wegen des Anfragelimits)
+// Erzeugt brands.js aus Open Food Facts: node tools/marken.mjs (dauert wegen des Anfragelimits etwa 15 Minuten)
+// Nur einzelne Marken ergänzen: node tools/marken.mjs Alpro Oatly
 import { readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 const core = new Function(readFileSync(new URL('../core.js', import.meta.url), 'utf8') + ';return {fromOFF,validBarcode}')();
@@ -6,7 +7,9 @@ const MARKEN = ['Milka', 'Haribo', 'Ferrero', 'Kinder', 'Ritter Sport', 'Lindt',
 const F = 'code,product_name,product_name_de,brands,nutriments,serving_size,serving_quantity,product_quantity,product_quantity_unit';
 const norm = s => s.toLowerCase().replace(/[^a-zäöüß0-9]/g, '');
 const out = new Map(), names = new Set(), sleep = ms => new Promise(r => setTimeout(r, ms));
-for (const m of MARKEN) {
+const only = process.argv.slice(2);
+if (only.length) for (const b of new Function(readFileSync(new URL('../brands.js', import.meta.url), 'utf8') + ';return BRANDS')()) { out.set(b.code, [b.code, b.name, ...b.per, b.portions, b.unit]); names.add(norm(b.name)); }
+for (const m of only.length ? only : MARKEN) {
   const q = new URLSearchParams({ action: 'process', json: 1, search_simple: 1, search_terms: m, tagtype_0: 'countries', tag_contains_0: 'contains', tag_0: 'germany', page_size: 50, sort_by: 'unique_scans_n', fields: F });
   let list = null;
   for (let t = 0; t < 3 && !list; t++) {

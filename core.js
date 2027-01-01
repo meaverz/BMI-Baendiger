@@ -48,7 +48,8 @@ function fromOFF(code, p) {
   const r = x => Math.round(x * 10) / 10;
   const raw = [k, g('proteins'), g('carbohydrates'), g('fat')];
   const ok = raw.every(x => x !== null && x >= 0) && raw[0] <= 950 && raw.slice(1).every(x => x <= 100);
-  const title = String(p.product_name_de || p.product_name || '').trim(), brand = String(p.brands || '').split(',')[0].trim();
+  const plain = t => String(t || '').replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&amp;/g, '&').trim();
+  const title = plain(p.product_name_de || p.product_name), brand = plain(String(p.brands || '').split(',')[0]);
   const portions = {}, q = num(p.serving_quantity), pack = num(p.product_quantity);
   if (q > 0 && q <= 2000) portions['1 Portion'] = q;
   if (pack > 0 && pack <= 2000 && pack !== q) portions['1 Packung'] = pack;

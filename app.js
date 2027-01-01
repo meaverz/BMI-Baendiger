@@ -197,7 +197,7 @@ function results() {
   $('#results').innerHTML = (title ? `<small>${title}</small>` : '') + (list.length ? `<ul>${list.map(row).join('')}</ul>` : words.length && !hits.length ? '<p style="padding:10px 0">In der App ist dazu nichts gespeichert.</p>' : '')
     + (hits.length ? `<small>Online gefunden</small><ul>${hits.map(row).join('')}</ul>` : '')
     + (q.length < 3 ? '' : same && online.state ? `<p role="status" style="padding:10px 0">${esc(online.state)}</p>` : '')
-    + (q.length < 3 || same && (hits.length || online.state === 'Suche läuft …') ? '' : '<button class="main wide" data-a="online" style="margin-top:10px">Mehr Markenprodukte online suchen</button>');
+    + (q.length < 3 || same && (hits.length || online.state === 'Suche läuft …') ? '' : '<button class="main wide" data-a="online" style="margin-top:10px;position:sticky;bottom:0">Mehr Markenprodukte online suchen</button>');
 }
 async function searchOnline() {
   const raw = $('#q').value.trim(), q = norm(raw);
