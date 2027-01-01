@@ -88,3 +88,6 @@ dialog::backdrop{background:#000a}
 [hidden]{display:none!important}
 .check{display:flex;align-items:center;gap:10px;min-height:44px}.check input{width:24px;min-height:24px;height:24px;margin:0;accent-color:var(--hit)}
 button:disabled{opacity:.5}
+.step{display:grid;grid-template-columns:64px 1fr 64px;align-items:center;text-align:center}
+.step button{min-height:56px;font-size:30px;line-height:1;padding:0;touch-action:manipulation}
+.step b{display:block;font-size:30px;font-weight:900;line-height:1.1;font-variant-numeric:tabular-nums}

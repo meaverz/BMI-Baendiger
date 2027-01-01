@@ -220,17 +220,26 @@ async function searchOnline() {
 }
 function openAmount(food, g, editId) {
   pick = { food, meal: pick.meal, editId };
-  const ports = Object.entries(food.portions || {});
+  const ports = [...Object.entries(food.portions || {}).filter(x => Number(x[1]) > 0), ['100 ' + food.unit, 100]].map(([n, x]) => [n, Number(x)]);
+  g ??= ports[0][1];
+  // Beim Bearbeiten die Portion wählen, die glatt aufgeht
+  pick.port = ports.find(x => Number.isInteger(Math.round(g / x[1] * 1000) / 1000)) || ports[0];
+  pick.ports = ports;
   sheet(food.name, `<div class="four" id="vals"></div>
-    <label>Menge in ${food.unit}<input id="g" inputmode="decimal" autocomplete="off" value="${String(g ?? ports[0]?.[1] ?? 100).replace('.', ',')}"></label>
-    <div class="chips">${[...ports, ['100 ' + food.unit, 100]].map(([n, x]) => `<button data-a="portion" data-v="${Number(x)}">${esc(n)}${n.startsWith('100 ') ? '' : ` (${fmt(x, 1)} ${food.unit})`}</button>`).join('')}</div>
+    <div class="chips" role="group" aria-label="Portionsgröße">${ports.map(([n, x], i) => `<button data-a="portion" data-v="${i}">${esc(n)}${n.startsWith('100 ') ? '' : ` (${fmt(x, 1)} ${food.unit})`}</button>`).join('')}</div>
+    <div class="step"><button class="main" data-a="step" data-v="-1" aria-label="Eine Portion weniger">−</button><div role="status"><b id="cnt"></b><small id="cntl"></small></div><button class="main" data-a="step" data-v="1" aria-label="Eine Portion mehr">+</button></div>
+    <label>Menge in ${food.unit}<input id="g" inputmode="decimal" autocomplete="off" value="${String(g).replace('.', ',')}"></label>
     <div class="chips" role="group" aria-label="Mahlzeit">${MEALS.map((m, i) => `<button data-a="meal" data-v="${i}" aria-pressed="${i === pick.meal}">${m}</button>`).join('')}</div>
     <button class="main wide" data-a="log">${editId ? 'Änderung speichern' : 'Eintragen'}</button>
     ${editId ? '<button class="line wide" data-a="del">Eintrag löschen</button>' : S.foods.some(f => f.id === food.id) ? '<div class="chips"><button data-a="editfood">Nährwerte ändern</button><button data-a="delfood">Lebensmittel löschen</button></div>' : ''}`);
   amount();
 }
+function setPortions(n) { $('#g').value = String(Math.round(n * pick.port[1] * 100) / 100).replace('.', ','); amount(); }
 function amount() {
-  const g = num($('#g').value) || 0;
+  const g = num($('#g').value) || 0, n = g / pick.port[1];
+  $('#cnt').textContent = `${fmt(n, 2)} ×`; $('#cntl').textContent = pick.port[0];
+  dlg.querySelectorAll('[data-a=portion]').forEach(b => b.setAttribute('aria-pressed', pick.ports[b.dataset.v] === pick.port));
+  $('[data-a=step][data-v="-1"]').disabled = n <= .5;
   $('#vals').innerHTML = scale(pick.food.per, g).map((x, i) => `<div><b>${fmt(x, i ? 1 : 0)}</b><small>${['kcal', 'Eiweiß', 'Kohlenh.', 'Fett'][i]}</small></div>`).join('');
 }
 function openOwn(f = {}, hint = '') {
@@ -486,7 +495,9 @@ const acts = {
     if (online.list.includes(f) && !BRANDS.some(b => b.id === v)) putFood(f); // für später merken
     openAmount(f);
   },
-  portion(v) { $('#g').value = v.replace('.', ','); amount(); },
+  portion(v) { pick.port = pick.ports[v]; setPortions(1); },
+  // ganze Schritte, unter 1 noch eine halbe Portion
+  step(v) { const n = Math.round((num($('#g').value) || 0) / pick.port[1] * 1000) / 1000; setPortions(v > 0 ? Math.floor(n) + 1 : n > 1 ? Math.ceil(n) - 1 : Math.min(n, .5)); },
   meal(v) { pick.meal = +v; dlg.querySelectorAll('[data-a=meal]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); },
   log() {
     const g = num($('#g').value), { food, meal, editId } = pick;
