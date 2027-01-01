@@ -67,9 +67,10 @@ li{border-top:1px solid var(--line)}
 .note{background:var(--ink);color:var(--bg);border-radius:14px;padding:16px}
 :root .note{background:light-dark(#141208,#3a3310);color:#fff6d2}.note button{background:#ffd02e;color:#141208;margin-top:12px}
 .people{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));margin:14px 0}
-.person header{display:flex;justify-content:space-between;gap:10px;align-items:start;margin-bottom:6px}
-.person h2{overflow-wrap:anywhere}
-.person .row{border-color:var(--line)}
+.metric .row{border:0;border-top:1px solid var(--line)}.metric h2{margin-bottom:8px}
+.metric .row span{overflow-wrap:anywhere}.metric small{display:block}
+.metric .bar i{background:light-dark(#a8985a,#8d8145)}
+.metric .me span,.metric .me em{font-weight:850}.metric .me .bar i{background:var(--ink)}
 dialog{width:min(560px,100%);max-width:100%;max-height:92dvh;margin:auto auto 0;border:0;border-radius:18px 18px 0 0;padding:16px 16px calc(18px + env(safe-area-inset-bottom,0px));background:var(--card);color:var(--ink);overflow:auto}
 dialog::backdrop{background:#000a}
 @media(min-width:700px){dialog{margin:auto;border-radius:18px}}

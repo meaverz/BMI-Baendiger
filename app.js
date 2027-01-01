@@ -86,15 +86,19 @@ const views = {
   },
 
   freunde() {
-    const mine = dayPct(day), T = targetFor(today());
+    const mine = dayPct(day);
     const merged = new Map(S.friends.map(f => [f.i, f]));
     live.forEach(f => merged.set(f.i, { ...f, d: { ...merged.get(f.i)?.d, ...f.d }, live: true }));
     const people = [{ i: S.me, n: S.profile.name || 'Du', me: true, p: mine }, ...[...merged.values()].map(f => ({ ...f, p: f.d[day] }))]
       .sort((a, b) => (b.p ? score(b.p) : -1) - (a.p ? score(a.p) : -1));
+    const withData = people.filter(x => x.p), without = people.filter(x => !x.p), linked = people.filter(x => !x.me && !x.live);
+    const who = x => esc(x.n) + (x.me && x.n !== 'Du' ? ' (du)' : '');
+    // Eine Karte pro Wert, darin ein Balken pro Person, überall in derselben Reihenfolge
+    const group = (title, val, unit, draw, note) => `<section class="card metric"><h2>${title}</h2>${withData.map(x => `<div class="row${x.me ? ' me' : ''}"><div><span>${who(x)}${note ? `<small>${note(x)}</small>` : ''}</span><em>${val(x)}${unit}</em></div>${draw(val(x))}</div>`).join('')}</section>`;
     return `${dayNav()}<h1>Freunde</h1><p style="margin-top:8px;max-width:62ch">Verglichen wird, wie nah jeder am eigenen Ziel liegt. Ein Treffer von 100 heißt: Energie und alle Makros genau getroffen. Zu viel zählt wie zu wenig.</p>
-    <div class="people">${people.map(x => `<section class="card person"><header><div><h2>${esc(x.n)}${x.me && x.n !== 'Du' ? ' (du)' : ''}</h2><small>${x.p ? `${x.p[4]} % vom Grundumsatz gegessen` : x.me && !T ? 'Erst Profil ausfüllen' : 'Für diesen Tag noch keine Werte'}</small></div>${x.p ? `<div style="text-align:right"><span class="big">${score(x.p)}</span><br><small>Treffer</small></div>` : ''}</header>
-      ${x.p ? MACROS.map((m, i) => `<div class="row"><div><span>${m}</span><em>${x.p[i]} %</em></div>${bar(x.p[i])}</div>`).join('') : ''}
-      ${!x.me && !x.live ? `<button data-a="unfriend" data-v="${esc(x.i)}" style="padding-left:0">Entfernen</button>` : ''}</section>`).join('')}</div>
+    ${withData.length ? `<div class="people">${group('Treffer', x => score(x.p), '', v => `<div class="bar"><i style="width:${v}%"></i></div>`)}${MACROS.map((m, i) => group(m, x => x.p[i], ' %', bar, i ? null : x => `${x.p[4]} % vom Grundumsatz`)).join('')}</div><p><small>Rote Linie = eigenes Tagesziel (100 %). ${mine ? 'Dein Balken ist hervorgehoben.' : ''}</small></p>` : ''}
+    ${without.length ? `<p style="margin:14px 0">Für diesen Tag noch keine Werte: ${without.map(who).join(', ')}</p>` : ''}
+    ${linked.length ? `<section class="card" style="margin:14px 0"><h2>Freunde per Link</h2><ul>${linked.map(x => `<li><div class="item"><span>${esc(x.n)}</span><button data-a="unfriend" data-v="${esc(x.i)}" aria-label="${esc(x.n)} entfernen">Entfernen</button></div></li>`).join('')}</ul></section>` : ''}
     <div class="cols" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr))">
     <section class="card stack"><h2>Tagesbild</h2><p>Dein letzter abgeschlossener Tag als Bild, zum Beispiel für WhatsApp.</p><button class="main wide" data-a="card">Tagesbild erstellen</button></section>
     <section class="card stack"><h2>Werte teilen</h2><p>Der Link enthält deinen Namen und nur die Prozentwerte der letzten 7 Tage. Deine Freunde öffnen ihn und sehen dich in ihrer Liste. Für neue Tage schickst du einen neuen Link.</p>
