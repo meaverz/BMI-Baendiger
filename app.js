@@ -95,6 +95,7 @@ const views = {
       ${x.p ? MACROS.map((m, i) => `<div class="row"><div><span>${m}</span><em>${x.p[i]} %</em></div>${bar(x.p[i])}</div>`).join('') : ''}
       ${!x.me && !x.live ? `<button data-a="unfriend" data-v="${esc(x.i)}" style="padding-left:0">Entfernen</button>` : ''}</section>`).join('')}</div>
     <div class="cols" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr))">
+    <section class="card stack"><h2>Tagesbild</h2><p>Dein letzter abgeschlossener Tag als Bild, zum Beispiel für WhatsApp.</p><button class="main wide" data-a="card">Tagesbild erstellen</button></section>
     <section class="card stack"><h2>Werte teilen</h2><p>Der Link enthält deinen Namen und nur die Prozentwerte der letzten 7 Tage. Deine Freunde öffnen ihn und sehen dich in ihrer Liste. Für neue Tage schickst du einen neuen Link.</p>
       <button class="main wide" data-a="share">Meinen Link teilen</button>
       <label>Link von Freunden einfügen<input id="paste" autocomplete="off" placeholder="https://…"></label><button class="line wide" data-a="paste">Übernehmen</button></section>
@@ -163,6 +164,7 @@ document.addEventListener('change', async e => {
     } catch { toast('Diese Datei ist keine gültige Sicherung.'); }
     e.target.value = '';
   }
+  if (e.target.id === 'carddet') updateCard(e.target.dataset.day);
   if (e.target.id === 'photo' && e.target.files[0]) scanPhoto(e.target.files[0]);
 });
 
@@ -339,6 +341,62 @@ function importHash(text) {
   save(); render(); toast(`Werte von ${f.n} übernommen.`);
   return true;
 }
+// Tagesbild: letzter Tag vor heute mit Einträgen
+const lastFullDay = () => S.log.reduce((a, e) => e.day < today() && e.day > a ? e.day : a, '');
+async function drawCard(k, details) {
+  await Promise.all(['900 90px Archivo', '600 40px Archivo'].map(f => document.fonts.load(f))).catch(() => {});
+  const c = document.createElement('canvas'), x = c.getContext('2d'), W = 1080, H = 1350, L = 110, R = W - 110;
+  c.width = W; c.height = H;
+  const v = sum(entries(k)), T = targetFor(k), p = dayPct(k);
+  const ink = '#141208', soft = '#5f5a45';
+  const text = (s, px, y, size, weight = 600, color = ink, align = 'left', max = R - L) => {
+    x.font = `${weight} ${size}px Archivo, Helvetica, Arial, sans-serif`; x.fillStyle = color; x.textAlign = align; x.fillText(s, px, y, max);
+  };
+  const rect = (a, b, w, h, color) => { x.fillStyle = color; x.fillRect(a, b, w, h); };
+  rect(0, 0, W, H, '#ffd02e');
+  rect(60, 60, W - 120, H - 190, ink); rect(68, 68, W - 136, H - 206, '#fff');
+  text(S.profile.name || 'Mein Tag', L, 170, 84, 900);
+  text(fromKey(k).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }), L, 228, 38, 500, soft);
+  rect(L, 262, R - L, 26, ink);
+  text('Treffer', L, 350, 42, 800); text(String(score(p)), L - 6, 510, 190, 900);
+  text('100 = alle Ziele genau getroffen', R, 462, 32, 500, soft, 'right', 540);
+  text(`${p[4]} % vom Grundumsatz gegessen`, R, 508, 32, 500, soft, 'right', 540);
+  rect(L, 545, R - L, 14, ink);
+  MACROS.forEach((m, i) => {
+    const y = 625 + i * 140, u = i ? 'g' : 'kcal';
+    text(m, L, y, 46, 800, ink, 'left', 330);
+    if (details) text(`${fmt(v[i])} von ${fmt(T.t[i])} ${u}`, R - 170, y, 34, 500, soft, 'right', 330);
+    text(`${p[i]} %`, R, y, 50, 850, ink, 'right', 160);
+    rect(L, y + 24, R - L, 34, '#efeadb'); rect(L, y + 24, (R - L) * Math.min(1, p[i] / 150), 34, ink);
+    rect(L + (R - L) * 2 / 3 - 3, y + 16, 7, 50, '#d92b12');
+  });
+  text('Rote Linie = Tagesziel (100 %)', L, 1172, 30, 500, soft);
+  text('BMI Bändiger', L - 50, 1290, 46, 900);
+  return new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error('Bild')), 'image/png'));
+}
+let cardFile = null, cardRun = 0;
+async function updateCard(k) {
+  const run = ++cardRun, img = $('#cardimg'), btn = $('#cardgo');
+  btn.disabled = true;
+  try {
+    const b = await drawCard(k, $('#carddet').checked);
+    if (run !== cardRun || !img.isConnected) return;
+    cardFile = new File([b], `bmi-baendiger-${k}.png`, { type: 'image/png' });
+    URL.revokeObjectURL(img.src); img.src = URL.createObjectURL(b); btn.disabled = false;
+  } catch { toast('Das Bild konnte nicht erstellt werden.'); }
+}
+function openCard() {
+  const k = lastFullDay();
+  if (!k) return toast('Es gibt noch keinen abgeschlossenen Tag mit Einträgen. Ab morgen klappt es mit dem heutigen.');
+  if (!dayPct(k)) return toast('Füll zuerst dein Profil aus, dann gibt es Prozentwerte.');
+  sheet('Tagesbild', `<img id="cardimg" alt="Zusammenfassung für ${dayName(k)}" style="display:block;width:100%;max-height:56dvh;object-fit:contain;aspect-ratio:4/5">
+    <label class="check"><input type="checkbox" id="carddet" data-day="${k}">Auch Kalorien und Gramm zeigen</label>
+    <button class="main wide" id="cardgo" data-a="sendcard" disabled>Bild teilen</button><button class="line wide" data-a="savecard">Bild speichern</button>`);
+  updateCard(k);
+}
+function download(blob, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
 async function rpc(fn, body) {
   const key = CONFIG.supabaseKey;
   const r = await fetch(`${CONFIG.supabaseUrl.replace(/\/$/, '')}/rest/v1/rpc/${fn}`, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: key, ...(key.startsWith('eyJ') && { Authorization: 'Bearer ' + key }) }, body: JSON.stringify(body), signal: AbortSignal.timeout(12000) });
@@ -409,10 +467,14 @@ const acts = {
     try { await rpc('makro_leave', { p_group: S.group, p_member: S.me, p_secret: S.secret }); S.group = null; live = []; save(); render(); toast('Gruppe verlassen. Deine Werte sind dort gelöscht.'); }
     catch { toast('Verlassen gerade nicht möglich. Versuch es später noch einmal.'); }
   },
-  export() {
-    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(S)], { type: 'application/json' }));
-    a.download = `makro-sicherung-${today()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  card: openCard,
+  async sendcard() {
+    const data = { files: [cardFile] };
+    if (navigator.canShare?.(data)) { try { return await navigator.share(data); } catch (e) { if (e.name === 'AbortError') return; } }
+    acts.savecard(); toast('Teilen geht in diesem Browser nicht direkt. Das Bild wurde stattdessen heruntergeladen.');
   },
+  savecard() { if (cardFile) download(cardFile, cardFile.name); },
+  export: () => download(new Blob([JSON.stringify(S)], { type: 'application/json' }), `makro-sicherung-${today()}.json`),
   import: () => $('#file').click(),
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) { if (b.closest('form')) e.preventDefault(); acts[b.dataset.a](b.dataset.v, b); } });

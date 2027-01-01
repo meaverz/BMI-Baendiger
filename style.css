@@ -85,3 +85,5 @@ dialog::backdrop{background:#000a}
 #toast button{color:#ffd02e}#toast:empty{display:none}
 #toast[popover]{z-index:9}
 [hidden]{display:none!important}
+.check{display:flex;align-items:center;gap:10px;min-height:44px}.check input{width:24px;min-height:24px;height:24px;margin:0;accent-color:var(--hit)}
+button:disabled{opacity:.5}
