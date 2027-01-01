@@ -511,6 +511,7 @@ document.addEventListener('visibilitychange', () => {
   if (seen !== today()) { if (day === seen) day = today(); seen = today(); if (tab !== 'profil') render(); }
   sync();
 });
+setInterval(() => { if (tab === 'freunde' && !document.hidden && !dlg.open) sync(); }, 30000);
 if (!fromUrl()) render();
 try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { savedOk = false; render(); }
 sync();
