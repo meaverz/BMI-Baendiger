@@ -1,8 +1,8 @@
 // node test.mjs
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
-const src = ['foods.js', 'core.js'].map(f => readFileSync(new URL(f, import.meta.url), 'utf8')).join('\n');
-const m = new Function(src + ';return {FOODS,bmrOf,targetsOf,score,validBarcode,fromOFF,encode,decode,shiftDay,sum}')();
+const src = ['foods.js', 'brands.js', 'core.js'].map(f => readFileSync(new URL(f, import.meta.url), 'utf8')).join('\n');
+const m = new Function(src + ';return {FOODS,BRANDS,bmrOf,targetsOf,score,validBarcode,fromOFF,encode,decode,shiftDay,sum}')();
 
 assert.equal(m.bmrOf({ sex: 'm', weight: 80, height: 180, born: 1997 }, 2027), 1780);
 assert.equal(m.bmrOf({ sex: 'w', weight: 60, height: 165, born: 1997 }, 2027), 1320);
@@ -31,4 +31,6 @@ for (const x of m.FOODS) {
   const [k, e, c, fat] = x.per, calc = 4 * e + 4 * c + 9 * fat;
   if (!/Bier, Pils|Wein|Chia/.test(x.name)) assert(Math.abs(k - calc) <= Math.max(14, k * .13), `${x.name}: ${k} statt ${calc.toFixed(0)}`);
 }
-console.log(`ok, ${m.FOODS.length} Lebensmittel geprüft`);
+for (const x of m.BRANDS) assert(m.validBarcode(x.code) && x.name && x.per.length === 4 && x.per.every(v => v >= 0), x.code);
+assert.equal(new Set(m.BRANDS.map(x => x.code)).size, m.BRANDS.length);
+console.log(`ok, ${m.BRANDS.length} Markenprodukte, ${m.FOODS.length} Lebensmittel geprüft`);

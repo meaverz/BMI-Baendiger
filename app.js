@@ -23,7 +23,8 @@ function save() {
 // Ein geändertes Ziel gilt ab dem Tag der Änderung, alte Tage behalten ihre Prozentwerte.
 const targetFor = k => S.targets.findLast(t => t.from <= k) || S.targets[0] || null;
 const entries = k => S.log.filter(e => e.day === k);
-const allFoods = () => [...S.foods, ...FOODS];
+let online = { q: '', list: [], state: '' }; // letzte Online-Suche
+const allFoods = () => { const seen = new Set(); return [...S.foods, ...FOODS, ...BRANDS, ...online.list].filter(f => !seen.has(f.id) && seen.add(f.id)); };
 function dayPct(k) {
   const t = targetFor(k), list = entries(k);
   if (!t || !list.length) return null;
@@ -117,7 +118,7 @@ const views = {
       <button class="main full">Speichern</button></form>
       <div class="stack stick"><section id="calc" class="label"></section>
       <section class="card stack"><h2>Deine Daten</h2><p>Alles liegt nur auf diesem Gerät. Sichere es ab und zu, zum Beispiel vor einem Handywechsel.</p><div class="chips"><button data-a="export">Sicherung speichern</button><button data-a="import">Sicherung laden</button></div><input type="file" id="file" accept=".json,application/json" hidden></section>
-      <small style="display:block">Grundumsatz nach Mifflin-St Jeor. Das ist eine Schätzung und ersetzt keine ärztliche Beratung, besonders nicht bei Erkrankungen, in Schwangerschaft und Stillzeit oder bei einer Essstörung. Beispielwerte sind gerundete Durchschnittswerte, Barcode-Daten stammen von <a href="https://de.openfoodfacts.org" style="color:inherit">Open Food Facts</a> (ODbL).</small></div></div>`;
+      <small style="display:block">Grundumsatz nach Mifflin-St Jeor. Das ist eine Schätzung und ersetzt keine ärztliche Beratung, besonders nicht bei Erkrankungen, in Schwangerschaft und Stillzeit oder bei einer Essstörung. Beispielwerte sind gerundete Durchschnittswerte, Marken- und Barcode-Daten stammen von <a href="https://de.openfoodfacts.org" style="color:inherit">Open Food Facts</a> (ODbL).</small></div></div>`;
   },
 };
 function render() {
@@ -174,7 +175,7 @@ const mealNow = () => { const h = new Date().getHours(); return h < 11 ? 0 : h <
 function openAdd(meal) {
   pick = { meal };
   sheet('Eintragen', `<div class="chips"><button data-a="scan" class="main">Barcode scannen</button><button data-a="own">Eigenes Lebensmittel</button></div>
-    <label>Suchen<input id="q" type="search" autocomplete="off" placeholder="z. B. Skyr oder Banane"></label><div id="results"></div>`);
+    <label>Suchen<input id="q" type="search" autocomplete="off" placeholder="z. B. Banane oder Milka" enterkeyhint="search"></label><div id="results"></div>`);
   results();
 }
 const norm = s => s.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss');
@@ -190,8 +191,28 @@ function results() {
     title = recent.length ? 'Zuletzt benutzt' : 'Beispiele';
     list = recent.length ? [...recent, ...all.filter(f => !recent.includes(f))] : all;
   }
-  $('#results').innerHTML = (title ? `<small>${title}</small>` : '') + (list.length ? `<ul>${list.slice(0, 80).map(f => `<li><button class="item" data-a="food" data-v="${esc(f.id)}"><span>${esc(f.name)}<small>E ${fmt(f.per[1], 1)} g, K ${fmt(f.per[2], 1)} g, F ${fmt(f.per[3], 1)} g</small></span><b>${fmt(f.per[0])} kcal<small style="display:block;text-align:right">pro 100 ${f.unit}</small></b></button></li>`).join('')}</ul>`
-    : '<p style="padding:10px 0">Nichts gefunden. Scanne den Barcode oder lege ein eigenes Lebensmittel an.</p>');
+  const q = $('#q').value.trim(), row = f => `<li><button class="item" data-a="food" data-v="${esc(f.id)}"><span>${esc(f.name)}<small>E ${fmt(f.per[1], 1)} g, K ${fmt(f.per[2], 1)} g, F ${fmt(f.per[3], 1)} g</small></span><b>${fmt(f.per[0])} kcal<small style="display:block;text-align:right">pro 100 ${f.unit}</small></b></button></li>`;
+  const same = online.q === norm(q), hits = same ? online.list : [];
+  list = list.filter(f => !hits.some(h => h.id === f.id)).slice(0, 80);
+  $('#results').innerHTML = (title ? `<small>${title}</small>` : '') + (list.length ? `<ul>${list.map(row).join('')}</ul>` : words.length && !hits.length ? '<p style="padding:10px 0">In der App ist dazu nichts gespeichert.</p>' : '')
+    + (hits.length ? `<small>Online gefunden</small><ul>${hits.map(row).join('')}</ul>` : '')
+    + (q.length < 3 ? '' : same && online.state ? `<p role="status" style="padding:10px 0">${esc(online.state)}</p>` : '')
+    + (q.length < 3 || same && (hits.length || online.state === 'Suche läuft …') ? '' : '<button class="main wide" data-a="online" style="margin-top:10px">Mehr Markenprodukte online suchen</button>');
+}
+async function searchOnline() {
+  const raw = $('#q').value.trim(), q = norm(raw);
+  if (raw.length < 3 || (online.q === q && (online.list.length || online.state === 'Suche läuft …'))) return;
+  const mine = online = { q, list: [], state: 'Suche läuft …' };
+  results();
+  try {
+    const p = new URLSearchParams({ action: 'process', json: 1, search_simple: 1, search_terms: raw, tagtype_0: 'countries', tag_contains_0: 'contains', tag_0: 'germany', page_size: 40, sort_by: 'unique_scans_n', fields: 'code,product_name,product_name_de,brands,nutriments,serving_size,serving_quantity,product_quantity,product_quantity_unit' });
+    const r = await fetch('https://world.openfoodfacts.org/cgi/search.pl?' + p, { signal: AbortSignal.timeout(20000) });
+    if (!r.ok) throw 0;
+    const seen = new Set();
+    mine.list = ((await r.json()).products || []).filter(x => validBarcode(String(x.code))).map(x => fromOFF(String(x.code), x)).filter(f => f.per && f.name && !seen.has(f.name + f.per) && seen.add(f.name + f.per)).slice(0, 30);
+    mine.state = mine.list.length ? '' : 'Online wurde dazu nichts mit vollständigen Nährwerten gefunden. Scanne den Barcode oder leg ein eigenes Lebensmittel an.';
+  } catch { mine.state = 'Die Online-Suche ist gerade nicht erreichbar. Versuch es in einer Minute noch einmal.'; }
+  if (online === mine && $('#q')) results();
 }
 function openAmount(food, g, editId) {
   pick = { food, meal: pick.meal, editId };
@@ -218,6 +239,7 @@ function openOwn(f = {}, hint = '') {
     <label class="full">Portionsgröße (optional)<input id="o-p" inputmode="decimal" autocomplete="off" value="${Object.values(f.portions || {})[0] ?? ''}"></label>
     <button class="main full">Speichern und weiter</button></form>`);
 }
+document.addEventListener('keydown', e => { if (e.target.id === 'q' && e.key === 'Enter') { e.preventDefault(); e.target.blur(); searchOnline(); } });
 document.addEventListener('submit', e => {
   e.preventDefault();
   if (e.target.id === 'pf') {
@@ -334,7 +356,11 @@ async function lookup(code) {
     const f = fromOFF(code, j.product);
     if (!f.per || !f.name) return own('Beim Produkt fehlen Angaben in der Datenbank. Bitte von der Packung ergänzen.', { name: f.name, known: f.per || f.known, unit: f.unit, portions: f.portions });
     if (still()) { putFood(f); openAmount(f); }
-  } catch { own('Die Produktdatenbank ist gerade nicht erreichbar. Du kannst die Werte von der Packung eintragen oder es später noch einmal scannen.'); }
+  } catch {
+    const b = BRANDS.find(f => f.code === code);
+    if (b && still()) return openAmount(b);
+    own('Die Produktdatenbank ist gerade nicht erreichbar. Du kannst die Werte von der Packung eintragen oder es später noch einmal scannen.');
+  }
 }
 
 // Freunde
@@ -450,7 +476,12 @@ const acts = {
   add: v => openAdd(v === undefined ? mealNow() : +v),
   scan: openScan,
   own: () => openOwn(),
-  food: v => openAmount(allFoods().find(f => f.id === v)),
+  online: searchOnline,
+  food(v) {
+    const f = allFoods().find(x => x.id === v);
+    if (online.list.includes(f) && !BRANDS.some(b => b.id === v)) putFood(f); // für später merken
+    openAmount(f);
+  },
   portion(v) { $('#g').value = v.replace('.', ','); amount(); },
   meal(v) { pick.meal = +v; dlg.querySelectorAll('[data-a=meal]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); },
   log() {
