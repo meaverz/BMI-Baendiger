@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<title>BMI Bändigen</title>
+<meta name="claude:search" content="Kalorien- und Makrotracker auf Deutsch. Man trägt Mahlzeiten ein, scannt Barcodes, berechnet Grundumsatz und Tagesziel und vergleicht die Zielerreichung in Prozent mit Freunden. Gelbe Seite mit Nährwerttabelle im Stil eines Lebensmitteletiketts.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffd02e"><meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-title" content="BMI Bändigen">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="style.css"></head>
+<body>
+<main id="view"></main>
+<nav aria-label="Bereiche">
+<button data-a="tab" data-v="heute"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM4 9h16M8 13h8M8 16h5"/></svg>Tagebuch</button>
+<button data-a="tab" data-v="freunde"><svg viewBox="0 0 24 24"><path d="M4 20V10M12 20V4M20 20v-7"/></svg>Freunde</button>
+<button data-a="scan" class="scan"><svg viewBox="0 0 24 24"><path d="M3 7V4h3M18 4h3v3M21 17v3h-3M6 20H3v-3M7 8v8M10 8v8M13.500 8v8M17 8v8"/></svg>Scannen</button>
+<button data-a="add"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Eintragen</button>
+<button data-a="tab" data-v="profil"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-5 4-7 8-7s8 2 8 7"/></svg>Profil</button>
+</nav>
+<dialog id="dlg"></dialog>
+<div id="toast" role="status"></div>
+<script src="config.js"></script><script src="foods.js"></script><script src="core.js"></script><script src="app.js"></script>
+</body></html>
