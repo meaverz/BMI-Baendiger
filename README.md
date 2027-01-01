@@ -1,4 +1,4 @@
-# BMI Bändigen
+# BMI Bändiger
 
 Installierbare Web-App ohne Build-Schritt. Alle Einträge liegen im Browser des jeweiligen Geräts.
 

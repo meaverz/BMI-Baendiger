@@ -316,7 +316,7 @@ async function lookup(code) {
 // Freunde
 const pageUrl = () => location.href.split('#')[0].split('?')[0];
 async function shareText(url, text) {
-  if (navigator.share) { try { return await navigator.share({ title: 'BMI Bändigen', text, url }); } catch (e) { if (e.name === 'AbortError') return; } }
+  if (navigator.share) { try { return await navigator.share({ title: 'BMI Bändiger', text, url }); } catch (e) { if (e.name === 'AbortError') return; } }
   try { await navigator.clipboard.writeText(url); toast('Link kopiert.'); }
   catch { sheet('Link kopieren', `<label>Markieren und kopieren<input id="lnk" readonly value="${esc(url)}"></label>`); $('#lnk').select(); }
 }
