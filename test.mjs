@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 const src = ['foods.js', 'brands.js', 'core.js'].map(f => readFileSync(new URL(f, import.meta.url), 'utf8')).join('\n');
-const m = new Function(src + ';return {FOODS,BRANDS,bmrOf,targetsOf,score,validBarcode,fromOFF,encode,decode,shiftDay,sum}')();
+const m = new Function(src + ';return {FOODS,BRANDS,estimateMacros,bmrOf,targetsOf,score,validBarcode,fromOFF,encode,decode,shiftDay,sum}')();
 
 assert.equal(m.bmrOf({ sex: 'm', weight: 80, height: 180, born: 1997 }, 2027), 1780);
 assert.equal(m.bmrOf({ sex: 'w', weight: 60, height: 165, born: 1997 }, 2027), 1320);
@@ -14,6 +14,10 @@ assert.equal(m.targetsOf({ sex: 'm', weight: 60, height: 175, born: 2011, goal: 
 assert.equal(m.score([100, 100, 100, 100, 150]), 100);
 assert.equal(m.score([120, 80, 120, 80, 1]), 80);
 assert.equal(m.score([0, 0, 0, 0, 0]), 0);
+assert.deepEqual(m.estimateMacros(1000, [null, null, null]), [43, 108, 44]);
+assert.deepEqual(m.estimateMacros(1000, [50, null, null]), [50, 104, 43]);
+assert.deepEqual(m.estimateMacros(300, [90, null, 1]), [90, 0, 1]);
+assert.deepEqual(m.estimateMacros(500, [10, 20, 30]), [10, 20, 30]);
 for (const c of ['4006381333931', '96385074', '036000291452']) assert(m.validBarcode(c), c);
 for (const c of ['4006381333932', '123', 'abc']) assert(!m.validBarcode(c), c);
 const p = m.fromOFF('4006381333931', { product_name: 'Riegel', brands: 'Marke, X', nutriments: { 'energy-kj_100g': 1500, proteins_100g: '20', carbohydrates_100g: 40, fat_100g: 12 }, serving_quantity: '45' });

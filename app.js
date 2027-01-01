@@ -81,7 +81,7 @@ const views = {
       const l = list.filter(e => e.meal === i), prev = entries(shiftDay(day, -1)).filter(e => e.meal === i);
       return `<section class="card meal"><header><div><h2>${m}</h2><small>${l.length ? `${fmt(sum(l)[0])} kcal, ${fmt(sum(l)[1])} g Eiweiß` : 'Noch nichts eingetragen'}</small></div>
       ${!l.length && prev.length ? `<button class="line" data-a="copy" data-v="${i}">Wie am Vortag</button>` : ''}<button class="plus" data-a="add" data-v="${i}" aria-label="${m}: Lebensmittel eintragen">+</button></header>
-      <ul>${l.map(e => `<li><button class="item" data-a="edit" data-v="${e.id}"><span>${esc(e.name)}<small>${fmt(e.g, 1)} ${e.unit}</small></span><b>${fmt(scale(e.per, e.g)[0])} kcal</b></button></li>`).join('')}</ul></section>`;
+      <ul>${l.map(e => `<li><button class="item" data-a="edit" data-v="${e.id}"><span>${esc(e.name)}<small>${e.quick ? `Schnelleintrag${e.est ? ', Makros geschätzt' : ''}` : `${fmt(e.g, 1)} ${e.unit}`}</small></span><b>${fmt(scale(e.per, e.g)[0])} kcal</b></button></li>`).join('')}</ul></section>`;
     }).join('')}</div></div>`;
   },
 
@@ -153,6 +153,7 @@ document.addEventListener('input', e => {
   if (e.target.closest('#pf')) calc();
   if (e.target.id === 'q') results();
   if (e.target.id === 'g') amount();
+  if (e.target.closest('#qf')) quickHint();
 });
 document.addEventListener('change', async e => {
   if (e.target.id === 'file') {
@@ -178,7 +179,7 @@ let pick = { meal: 0 }; // {food, meal, editId}
 const mealNow = () => { const h = new Date().getHours(); return h < 11 ? 0 : h < 15 ? 1 : h >= 17 && h < 22 ? 2 : 3; };
 function openAdd(meal) {
   pick = { meal };
-  sheet('Eintragen', `<div class="chips"><button data-a="scan" class="main">Barcode scannen</button><button data-a="own">Eigenes Lebensmittel</button></div>
+  sheet('Eintragen', `<div class="chips"><button data-a="scan" class="main">Barcode scannen</button><button data-a="quick">Nur Kalorien</button><button data-a="own">Eigenes Lebensmittel</button></div>
     <label>Suchen<input id="q" type="search" autocomplete="off" placeholder="z. B. Banane oder Milka" enterkeyhint="search"></label><div id="results"></div>`);
   results();
 }
@@ -229,11 +230,28 @@ function openAmount(food, g, editId) {
     <div class="chips" role="group" aria-label="Portionsgröße">${ports.map(([n, x], i) => `<button data-a="portion" data-v="${i}">${esc(n)}${n.startsWith('100 ') ? '' : ` (${fmt(x, 1)} ${food.unit})`}</button>`).join('')}</div>
     <div class="step"><button class="main" data-a="step" data-v="-1" aria-label="Eine Portion weniger">−</button><div role="status"><b id="cnt"></b><small id="cntl"></small></div><button class="main" data-a="step" data-v="1" aria-label="Eine Portion mehr">+</button></div>
     <label>Menge in ${food.unit}<input id="g" inputmode="decimal" autocomplete="off" value="${String(g).replace('.', ',')}"></label>
-    <div class="chips" role="group" aria-label="Mahlzeit">${MEALS.map((m, i) => `<button data-a="meal" data-v="${i}" aria-pressed="${i === pick.meal}">${m}</button>`).join('')}</div>
+    ${mealChips()}
     <button class="main wide" data-a="log">${editId ? 'Änderung speichern' : 'Eintragen'}</button>
     ${editId ? '<button class="line wide" data-a="del">Eintrag löschen</button>' : S.foods.some(f => f.id === food.id) ? '<div class="chips"><button data-a="editfood">Nährwerte ändern</button><button data-a="delfood">Lebensmittel löschen</button></div>' : ''}`);
   amount();
 }
+// Schnelleintrag: nur Kalorien, Makros freiwillig. Gespeichert als Menge 100, damit per = Gesamtwerte.
+const mealChips = () => `<div class="chips" role="group" aria-label="Mahlzeit">${MEALS.map((m, i) => `<button type="button" data-a="meal" data-v="${i}" aria-pressed="${i === pick.meal}">${m}</button>`).join('')}</div>`;
+function openQuick(e) {
+  pick = { meal: e ? e.meal : pick.meal, editId: e?.id };
+  const v = x => x == null ? '' : esc(String(x).replace('.', ','));
+  sheet(e ? 'Schnelleintrag ändern' : 'Nur Kalorien', `<form id="qf" class="stack">
+    <label>Kalorien (kcal)<input id="qk" inputmode="decimal" required autocomplete="off" placeholder="z. B. 900" value="${v(e?.per[0])}"></label>
+    <div class="chips">${[300, 500, 800, 1000, 1300].map(k => `<button type="button" data-a="qkcal" data-v="${k}">${k}</button>`).join('')}</div>
+    <label>Bezeichnung (optional)<input id="qn" maxlength="90" autocomplete="off" placeholder="z. B. Restaurant" value="${esc(e?.name || '')}"></label>
+    ${mealChips()}
+    <div class="grid" style="grid-template-columns:repeat(3,minmax(0,1fr))">${['Eiweiß in g', 'Kohlenh. in g', 'Fett in g'].map((l, i) => `<label>${l}<input id="qm${i}" inputmode="decimal" autocomplete="off" value="${v(e?.given?.[i])}"></label>`).join('')}</div>
+    <label class="check"><input type="checkbox" id="qe" ${!e || e.est || e.given?.every(x => x != null) ? 'checked' : ''}>Leere Makros grob schätzen</label>
+    <button class="main wide">${e ? 'Änderung speichern' : 'Eintragen'}</button>${e ? '<button type="button" class="line wide" data-a="del">Eintrag löschen</button>' : ''}</form>`);
+  quickHint(); if (!e) $('#qk').focus();
+}
+const readQuick = () => { const k = num($('#qk').value), given = [0, 1, 2].map(i => num($('#qm' + i).value)), est = $('#qe').checked && given.includes(null); return { k, given, est, macros: est ? estimateMacros(k || 0, given) : given.map(x => x ?? 0) }; };
+function quickHint() { const q = readQuick(); q.macros.forEach((x, i) => $('#qm' + i).placeholder = q.est && q.k ? `ca. ${x}` : '0'); }
 function setPortions(n) { $('#g').value = String(Math.round(n * pick.port[1] * 100) / 100).replace('.', ','); amount(); }
 function amount() {
   const g = num($('#g').value) || 0, n = g / pick.port[1];
@@ -269,6 +287,14 @@ document.addEventListener('submit', e => {
     if (per.some(x => x === null || x < 0) || per[0] > 950 || per.slice(1).some(x => x > 100)) return toast('Bitte Werte pro 100 prüfen: höchstens 950 kcal und je 100 g.');
     const f = { id: o.id || 'e' + newId(), ...(o.code && { code: o.code }), name: $('#o-name').value.trim() || 'Ohne Namen', per, unit: $('#o-unit').value, portions: q > 0 ? { '1 Portion': q } : {} };
     putFood(f); openAmount(f);
+  }
+  if (e.target.id === 'qf') {
+    const { k, given, est, macros } = readQuick();
+    if (!(k > 0 && k <= 10000) || given.some(x => x !== null && (x < 0 || x > 1000))) return toast('Bitte 1 bis 10.000 kcal und je Makro höchstens 1.000 g eingeben.');
+    const data = { meal: pick.meal, name: $('#qn').value.trim() || 'Ohne genaue Angaben', per: [k, ...macros], given, est }, editId = pick.editId;
+    if (editId) Object.assign(S.log.find(x => x.id === editId), data);
+    else S.log.push({ id: newId(), day, food: 'quick', quick: true, unit: 'g', g: 100, ...data });
+    save(); dlg.close(); tab = 'heute'; render(); toast(editId ? 'Geändert.' : `${fmt(k)} kcal eingetragen.`);
   }
   if (e.target.id === 'cf') lookup($('#bc').value.replace(/\D/g, ''));
 });
@@ -489,6 +515,8 @@ const acts = {
   add: v => openAdd(v === undefined ? mealNow() : +v),
   scan: openScan,
   own: () => openOwn(),
+  quick: () => openQuick(),
+  qkcal(v) { $('#qk').value = v; quickHint(); },
   online: searchOnline,
   food(v) {
     const f = allFoods().find(x => x.id === v);
@@ -507,7 +535,9 @@ const acts = {
     save(); dlg.close(); if (tab !== 'heute') tab = 'heute'; render(); toast(editId ? 'Geändert.' : `${food.name} eingetragen.`);
   },
   edit(v) {
-    const e = S.log.find(x => x.id === v), f = allFoods().find(x => x.id === e.food);
+    const e = S.log.find(x => x.id === v);
+    if (e.quick) return openQuick(e);
+    const f = allFoods().find(x => x.id === e.food);
     pick = { meal: e.meal }; openAmount({ id: e.food, name: e.name, per: e.per, unit: e.unit, portions: f?.portions }, e.g, e.id);
   },
   del() {

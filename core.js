@@ -34,6 +34,15 @@ const pct = (v, t) => t > 0 ? Math.round(v / t * 100) : 0;
 // Treffer: 100 = alle vier Ziele genau erreicht. Zu viel zählt genauso als Abstand wie zu wenig.
 const score = d => Math.round(d.slice(0, 4).reduce((a, x) => a + Math.max(0, 100 - Math.abs(x - 100)), 0) / 4);
 
+// Schnelleintrag: fehlende Makros aus den restlichen Kalorien schätzen.
+// Annahme für auswärts essen: 17 % Eiweiß, 43 % Kohlenhydrate, 40 % Fett.
+function estimateMacros(kcal, given) {
+  const share = [.17, .43, .40], per = [4, 4, 9];
+  const rest = Math.max(0, kcal - given.reduce((a, x, i) => a + (x ?? 0) * per[i], 0));
+  const open = given.reduce((a, x, i) => a + (x == null ? share[i] : 0), 0);
+  return given.map((x, i) => x ?? Math.round(rest * share[i] / open / per[i]));
+}
+
 function validBarcode(s) {
   if (!/^(\d{8}|\d{12}|\d{13})$/.test(s)) return false;
   const d = [...s].map(Number), check = d.pop();
