@@ -242,21 +242,31 @@ function putFood(f) { S.foods = [f, ...S.foods.filter(x => x.id !== f.id)]; save
 // Barcode
 async function openScan() {
   if (!dlg.open) pick = { meal: mealNow() };
-  sheet('Barcode scannen', `<div class="cam"><video id="video" playsinline muted></video></div><p id="cs" role="status">Kamera wird gestartet …</p>
-    <div class="chips"><button data-a="torch" id="torch" hidden>Licht</button><button data-a="photo">Foto vom Barcode</button></div><input type="file" id="photo" accept="image/*" hidden>
-    <form id="cf" class="grid"><label class="full">Oder Nummer eintippen<input id="bc" inputmode="numeric" autocomplete="off" maxlength="17" placeholder="4001234567890"></label><button class="main full">Produkt suchen</button></form>`);
-  const video = $('#video'), status = t => { if (video.isConnected) $('#cs').textContent = t; };
+  sheet('Barcode scannen', `<div class="cam" id="cam"><video id="video" playsinline muted autoplay></video></div><p id="cs" role="status">Kamera wird gestartet …</p>
+    <button class="main wide" data-a="scan" id="retry" hidden>Kamera erneut starten</button>
+    <button class="main wide" data-a="photo">Barcode fotografieren</button><button data-a="torch" id="torch" class="line wide" hidden>Licht</button><input type="file" id="photo" accept="image/*" capture="environment" hidden>
+    <form id="cf" class="grid"><label class="full">Oder Nummer eintippen<input id="bc" inputmode="numeric" autocomplete="off" maxlength="17" placeholder="4001234567890"></label><button class="line full">Produkt suchen</button></form>`);
+  const video = $('#video');
+  const fail = t => { if (video.isConnected) { $('#cam').hidden = true; $('#torch').hidden = true; $('#retry').hidden = false; $('#cs').textContent = t; } };
+  // Manche In-App-Browser antworten nie, statt die Kamera abzulehnen.
+  const slow = setTimeout(() => fail('Die Kamera startet nicht. ' + camHelp()), 8000);
+  let s;
   try {
-    const s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } } });
-    if (!video.isConnected || !dlg.open) return s.getTracks().forEach(t => t.stop());
+    if (!navigator.mediaDevices?.getUserMedia) throw new DOMException('', 'NotSupportedError');
+    s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } } });
+    if (!video.isConnected || !dlg.open) { clearTimeout(slow); return s.getTracks().forEach(t => t.stop()); }
     stream = s; video.srcObject = s; await video.play();
+    while (!video.videoWidth && video.isConnected && !$('#cam').hidden) await new Promise(r => setTimeout(r, 100));
+    clearTimeout(slow);
+    if (stream !== s) return;
+    $('#cam').hidden = false; $('#retry').hidden = true;
     $('#torch').hidden = !s.getVideoTracks()[0].getCapabilities?.().torch;
-    status('Halte den Barcode in den gelben Rahmen.');
+    $('#cs').textContent = 'Halte den Barcode in den gelben Rahmen.';
     const read = await reader();
     const canvas = document.createElement('canvas');
     while (stream === s && video.isConnected) {
-      if (video.videoWidth) {
-        const w = video.videoWidth, h = video.videoHeight;
+      const w = video.videoWidth, h = video.videoHeight;
+      if (w) {
         canvas.width = w; canvas.height = Math.round(h * .6);
         canvas.getContext('2d', { willReadFrequently: true }).drawImage(video, 0, h * .2, w, h * .6, 0, 0, w, canvas.height);
         const code = await read(canvas);
@@ -265,9 +275,19 @@ async function openScan() {
       await new Promise(r => setTimeout(r, 120));
     }
   } catch (e) {
+    clearTimeout(slow);
+    if (!video.isConnected) return;
     stopCam();
-    status(e?.name === 'NotAllowedError' ? 'Die Kamera ist nicht freigegeben. Erlaube sie in den Browser-Einstellungen, mach ein Foto oder tipp die Nummer ein.' : 'Keine Kamera verfügbar. Mach ein Foto vom Barcode oder tipp die Nummer ein.');
+    const n = e?.name || 'Fehler';
+    fail((n === 'NotAllowedError' ? 'Dein Handy blockiert die Kamera für diese Seite. ' + camHelp() : n === 'NotFoundError' ? 'Es wurde keine Kamera gefunden.' : n === 'NotReadableError' ? 'Eine andere App benutzt gerade die Kamera. Schließ sie und starte die Kamera erneut.' : 'Die Kamera startet nicht. ' + camHelp()) + ` (${n})`);
   }
+}
+function camHelp() {
+  const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (/Mac/.test(ua) && navigator.maxTouchPoints > 1);
+  let framed = true; try { framed = self !== top; } catch { /* fremder Rahmen */ }
+  if (framed) return 'Diese Seite läuft in einer anderen App. Öffne sie direkt in Safari oder Chrome: meaverz.github.io/BMI-Baendiger';
+  return (ios ? 'Öffne die Seite direkt in Safari, nicht in WhatsApp oder einer anderen App. Erlaube die Kamera unter Einstellungen → Apps → Safari → Kamera.'
+    : 'Öffne die Seite direkt in Chrome, nicht in WhatsApp oder einer anderen App. Tippe neben der Adresse auf das Symbol und erlaube unter Berechtigungen die Kamera.') + ' Fotografieren klappt meist trotzdem.';
 }
 function stopCam() { stream?.getTracks().forEach(t => t.stop()); stream = null; }
 let readerP;
@@ -287,15 +307,17 @@ const reader = () => readerP ||= (async () => {
   return async c => { try { const t = r.decodeWithState(new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(new ZXing.HTMLCanvasElementLuminanceSource(c)))).getText(); return validBarcode(t) ? t : null; } catch { return null; } };
 })().catch(e => { readerP = null; throw e; });
 async function scanPhoto(file) {
+  stopCam(); toast('Foto wird gelesen …');
   try {
     const img = await createImageBitmap(file), read = await reader();
-    for (const size of [1000, 1800, 600]) {
-      const k = Math.min(1, size / Math.max(img.width, img.height)), c = document.createElement('canvas');
-      c.width = img.width * k; c.height = img.height * k; c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    // ganzes Bild, dann Ausschnitte aus der Mitte, falls der Barcode klein ist
+    for (const part of [1, .6, .35]) for (const size of [1000, 1800]) {
+      const w = img.width * part, h = img.height * part, k = Math.min(1, size / Math.max(w, h)), c = document.createElement('canvas');
+      c.width = w * k; c.height = h * k; c.getContext('2d').drawImage(img, (img.width - w) / 2, (img.height - h) / 2, w, h, 0, 0, c.width, c.height);
       const code = await read(c); if (code) return lookup(code);
     }
   } catch { /* Meldung unten */ }
-  toast('Kein Barcode erkannt. Geh näher ran oder tipp die Nummer ein.');
+  toast('Kein Barcode erkannt. Fotografier ihn gerade und aus der Nähe oder tipp die Nummer ein.');
 }
 async function lookup(code) {
   if (!validBarcode(code)) return toast('Diese Nummer stimmt nicht. Bitte alle 8, 12 oder 13 Ziffern prüfen.');
